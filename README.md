@@ -1,1 +1,2 @@
-# OpenUltron-Android
+# OpenUltron Android 0.2.0
+Independent Android prototype inspired by OpenUltron; not a full upstream port. Local MediaPipe inference requires a compatible imported .task model; weights not bundled. Offline Android speech and TTS depend on installed device services. Screen reading via explicitly enabled accessibility service; clicking disabled in UI. Debug APK via GitHub Actions. No Jarvis dependency. Device tests pending.
