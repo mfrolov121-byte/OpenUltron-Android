@@ -3,6 +3,10 @@ package ru.max.openultron;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.*;
+import android.view.Gravity;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
@@ -14,41 +18,140 @@ public class MainActivity extends Activity {
  private final Trading trading=new Trading();
  private final String[] pairs={"GBP/JPY","EUR/USD","USD/JPY"};
  private Button news,load;
- private TextView output;
+ private LinearLayout output;
  private File model;
  private boolean busy;
 
- private void show(String s){if(!isDestroyed())output.setText(s);}
- private Button button(LinearLayout root,String name,Runnable r){
-  Button b=new Button(this);b.setText(name);root.addView(b);b.setOnClickListener(v->r.run());return b;
+
+ private static final int BG=0xff0a0f1a,SURFACE=0xff121b2a,EDGE=0xff2a3a50,FG=0xffeef4ff,
+   MUTED=0xffa4b4c9,AQUA=0xff7be5df,INK=0xff061d23,ALERT=0xffffb1ae;
+ private final Button[] pairButtons=new Button[3];
+ private int selectedPair;
+ private boolean localAnalysis=true,compact=true;
+
+ private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ private GradientDrawable shape(int color,int border,int radius){
+  GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
+  if(border!=0)d.setStroke(dp(1),border);return d;
+ }
+ private LinearLayout column(){
+  LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;
+ }
+ private void gap(LinearLayout p,int height){p.addView(new Space(this),new LinearLayout.LayoutParams(1,dp(height)));}
+ private TextView label(LinearLayout p,String text,int size,int color,boolean bold){
+  TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);
+  if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  p.addView(v);return v;
+ }
+ private void caption(LinearLayout p,String text){
+  TextView v=label(p,text,12,AQUA,true);v.setLetterSpacing(0.10f);
+ }
+ private LinearLayout card(LinearLayout p,boolean hero){
+  LinearLayout c=column();c.setPadding(dp(16),dp(15),dp(16),dp(15));
+  if(hero){
+   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1a3347,0xff121b2a});
+   d.setCornerRadius(dp(20));d.setStroke(dp(1),0xff3e6576);c.setBackground(d);
+  }else c.setBackground(shape(SURFACE,EDGE,16));
+  p.addView(c,new LinearLayout.LayoutParams(-1,-2));return c;
+ }
+ private ScrollView page(LinearLayout content){
+  content.setPadding(dp(16),dp(12),dp(16),dp(20));
+  FrameLayout frame=new FrameLayout(this);
+  frame.addView(content,new FrameLayout.LayoutParams(
+      Math.min(getResources().getDisplayMetrics().widthPixels,dp(650)),-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+  ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);scroll.setFillViewport(true);scroll.addView(frame);
+  scroll.setFitsSystemWindows(true);return scroll;
+ }
+ private void styleButton(Button b,boolean strong,boolean danger){
+  int fill=danger?0xff472b34:strong?AQUA:SURFACE;
+  b.setBackgroundTintList(null);
+  b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x277be5df),shape(fill,danger?0xffa4646d:strong?0:EDGE,13),null));
+  b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},
+    new int[]{strong?0xff385158:MUTED,danger?ALERT:strong?INK:FG}));
+  b.setAllCaps(false);b.setTextSize(14);b.setLetterSpacing(0.01f);
+  b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);
+  b.setPadding(dp(10),dp(8),dp(10),dp(8));
+ }
+ private Button makeButton(String text,Runnable action){
+  Button b=new Button(this);b.setText(text);styleButton(b,false,false);
+  b.setOnClickListener(v->action.run());return b;
+ }
+ private Button button(LinearLayout root,String text,Runnable action){
+  Button b=makeButton(text,action);root.addView(b,new LinearLayout.LayoutParams(-1,-2));return b;
+ }
+ private Switch toggle(LinearLayout root,String text,boolean enabled){
+  Switch v=new Switch(this);v.setText(text);v.setTextColor(FG);v.setTextSize(15);v.setMinHeight(dp(48));v.setChecked(enabled);
+  root.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;
+ }
+ private void show(String s){
+  if(isDestroyed())return;output.removeAllViews();
+  for(String block:s.split("\\n\\n")){
+   if(output.getChildCount()>0)gap(output,8);
+   LinearLayout pane=card(output,false);
+   String[] lines=block.split("\\n",2);
+   TextView heading=label(pane,lines[0],15,FG,true);heading.setTextIsSelectable(true);
+   if(lines.length>1){
+    gap(pane,6);TextView body=label(pane,lines[1],14,MUTED,false);
+    body.setLineSpacing(dp(2),1f);body.setTextIsSelectable(true);
+   }
+  }
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);model=new File(getFilesDir(),"model.task");
-  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-  int pad=(int)(16*getResources().getDisplayMetrics().density);root.setPadding(pad,pad,pad,pad);
-  TextView title=new TextView(this);title.setText("OpenUltron · Рынок");title.setTextSize(25);root.addView(title);
-  Spinner pair=new Spinner(this);pair.setContentDescription("Валютная пара");
-  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,pairs);
-  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-  pair.setAdapter(adapter);root.addView(pair);
-  news=button(root,"Обновить новости и разобрать",()->readMarket(pairs[pair.getSelectedItemPosition()]));
-  load=button(root,"Импорт локальной модели .task",()->{
+  SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+  selectedPair=Math.max(0,Math.min(pairs.length-1,prefs.getInt("pair",0)));
+  compact=prefs.getBoolean("compact",true);localAnalysis=prefs.getBoolean("analysis",true);
+  LinearLayout root=column();
+  LinearLayout masthead=card(root,true);
+  caption(masthead,"ULTRON / MARKET TERMINAL");
+  label(masthead,"Рынок",33,FG,true);
+  label(masthead,"Официальные публикации и локальный анализ",14,MUTED,false);
+  gap(root,12);
+  LinearLayout watch=card(root,false);caption(watch,"01  /  ВАЛЮТНАЯ ПАРА");gap(watch,8);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);watch.addView(row,new LinearLayout.LayoutParams(-1,-2));
+  for(int n=0;n<pairs.length;n++){
+   final int index=n;
+   Button b=makeButton(pairs[n],()->{
+    if(selectedPair==index)return;
+    selectedPair=index;prefs.edit().putInt("pair",index).apply();pairStyles();
+    show("Выбрано: "+pairs[index]+"\nНажмите «Обновить ленту», чтобы загрузить новости.");
+   });
+   pairButtons[n]=b;LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,-2,1f);
+   slot.setMargins(n==0?0:dp(6),0,0,0);row.addView(b,slot);
+  }
+  pairStyles();gap(root,10);
+  LinearLayout settings=card(root,false);caption(settings,"02  /  НАСТРОЙКИ ЛЕНТЫ");
+  toggle(settings,"Локальный разбор",localAnalysis).setOnCheckedChangeListener((v,on)->{localAnalysis=on;prefs.edit().putBoolean("analysis",on).apply();});
+  toggle(settings,"Компактная лента",compact).setOnCheckedChangeListener((v,on)->{compact=on;prefs.edit().putBoolean("compact",on).apply();});
+  load=button(settings,model.isFile()?"Заменить модель .task":"Импорт модели .task",()->{
    if(!busy)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
        .addCategory(Intent.CATEGORY_OPENABLE),7);
   });
-  button(root,"Trading · симулятор",trading::showPanel);
-  output=new TextView(this);output.setTextIsSelectable(true);root.addView(output);
-  ScrollView scroll=new ScrollView(this);scroll.addView(root);setContentView(scroll);
-  show("Новости загружаются только по запросу. Без модели видны источники и контекст. Никаких котировок в реальном времени, сигналов или реальных сделок.");
+  gap(root,10);
+  news=button(root,"Обновить ленту",()->readMarket(pairs[selectedPair]));styleButton(news,true,false);
+  gap(root,7);button(root,"Открыть симулятор  ›",()->{trading.defaultAsset=selectedPair;trading.showPanel();});
+  gap(root,16);caption(root,"03  /  СВОДКА");gap(root,8);
+  output=column();root.addView(output,new LinearLayout.LayoutParams(-1,-2));
+  setContentView(page(root));
+  show("Лента готова к обновлению\nПара: "+pairs[selectedPair]+". Без модели видны заголовки и даты. Котировки в реальном времени не загружаются.");
  }
- private void setBusy(boolean b){busy=b;news.setEnabled(!b);load.setEnabled(!b);}
+ private void pairStyles(){
+  for(int i=0;i<pairButtons.length;i++){
+   Button b=pairButtons[i];b.setSelected(i==selectedPair);styleButton(b,i==selectedPair,false);
+  }
+ }
+ private void setBusy(boolean b){
+  busy=b;news.setEnabled(!b);load.setEnabled(!b);
+  for(Button item:pairButtons)item.setEnabled(!b);
+ }
  private void readMarket(String pair){
   if(busy)return;
   setBusy(true);show("Запрашиваю публикации для "+pair+"…");
+  final boolean analyze=localAnalysis,shortView=compact;
   worker.execute(()->{
-   MarketNews.Report report=MarketNews.load(pair);
+   MarketNews.Report report=MarketNews.load(pair,shortView);
    String result=report.text;
-   if(report.canAnalyze&&model.isFile()){
+   if(analyze&&report.canAnalyze&&model.isFile()){
     runOnUiThread(()->show(report.text+"\n\nРазбираю локально…"));
     try{
      String analysis=brain.ask(getApplicationContext(),model,
@@ -59,7 +162,7 @@ public class MainActivity extends Activity {
      result+="\n\nЛокальный разбор (может ошибаться):\n"+analysis;
     }catch(Exception e){result+="\n\nЛокальная модель не смогла выполнить разбор. Сводка источников выше.";}
    }
-   final String s=result;runOnUiThread(()->{if(!isDestroyed()){setBusy(false);show(s);}});
+   final String s=result;runOnUiThread(()->{if(!isDestroyed()){setBusy(false);load.setText(model.isFile()?"Заменить модель .task":"Импорт модели .task");show(s);}});
   });
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
@@ -88,7 +191,7 @@ public class MainActivity extends Activity {
  // Учебный проект. Не храни в коде токены и пароли.
  // Бинарные опционы — высокий риск потери денег. ИИ не даёт финансовых рекомендаций.
  private final class Trading {
-  final String[] assets={"EUR/USD","GBP/JPY","USD/JPY"};
+  final String[] assets={"GBP/JPY","EUR/USD","USD/JPY"};
   final int[] seconds={30,60,120};
   final Handler timer=new Handler(Looper.getMainLooper());
   final ArrayDeque<String> entries=new ArrayDeque<>();
@@ -103,51 +206,69 @@ public class MainActivity extends Activity {
   Button trade,stop;
   int balance=1000,used,remaining;
   boolean locked;
+
+  int defaultAsset;
   void showPanel(){
    if(panel==null){
     panel=new Dialog(MainActivity.this);
-    panel.setTitle("Trading");
-    LinearLayout root=new LinearLayout(MainActivity.this);
-    root.setOrientation(LinearLayout.VERTICAL);
-    int pad=(int)(16*getResources().getDisplayMetrics().density);
-    root.setPadding(pad,pad,pad,pad);
-    TextView title=new TextView(MainActivity.this);
-    title.setText("Trading · Учебный симулятор");title.setTextSize(22);root.addView(title);
-    real=new Switch(MainActivity.this);real.setText("Реал (ручная имитация)");root.addView(real);
-    auto=new Switch(MainActivity.this);auto.setText("Автодемо: до 3 за серию");root.addView(auto);
-    info=new TextView(MainActivity.this);root.addView(info);
-    asset=choices(root,"Актив",assets);
-    expiry=choices(root,"Экспирация",new String[]{"30 сек","60 сек","120 сек"});
-    amount=new EditText(MainActivity.this);amount.setHint("Сумма в учебных единицах");
+    panel.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+    LinearLayout root=column();
+    button(root,"‹  Рынок",panel::dismiss);gap(root,10);
+    LinearLayout hero=card(root,true);
+    caption(hero,"ULTRON / PAPER TRADING");
+    label(hero,"Симулятор",29,FG,true);
+    label(hero,"Только учебные единицы. Без брокера и счёта.",14,MUTED,false);
+    gap(hero,8);info=label(hero,"",19,AQUA,true);
+    gap(root,10);
+    LinearLayout ticket=card(root,false);caption(ticket,"01  /  УЧЕБНАЯ СДЕЛКА");
+    gap(ticket,9);
+    asset=choices(ticket,"Валютная пара",assets);asset.setSelection(defaultAsset);
+    expiry=choices(ticket,"Экспирация",new String[]{"30 сек","60 сек","120 сек"});
+    label(ticket,"Сумма",13,MUTED,true);
+    amount=new EditText(MainActivity.this);amount.setHint("Учебные единицы");
+    amount.setTextColor(FG);amount.setHintTextColor(MUTED);amount.setTextSize(17);
+    amount.setSingleLine(true);amount.setMinHeight(dp(48));amount.setPadding(dp(13),0,dp(13),0);
+    amount.setBackground(shape(BG,EDGE,12));amount.setContentDescription("Сумма в учебных единицах");
     amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
     amount.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-    root.addView(amount);
-    directions=new RadioGroup(MainActivity.this);
-    up=direction("Вверх");down=direction("Вниз");root.addView(directions);
-    trade=button(root,"Сделать сделку",this::ask);
-    stop=button(root,"Стоп-режим",()->{locked=true;cancel();record("Стоп-режим включён");refresh();});
-    log=new TextView(MainActivity.this);root.addView(log);
-    TextView warning=new TextView(MainActivity.this);warning.setTextSize(19);
-    warning.setText("Учебный проект. Не храни в коде токены и пароли. Бинарные опционы — высокий риск потери денег. ИИ не даёт финансовых рекомендаций.");
-    root.addView(warning);button(root,"Назад",panel::dismiss);
+    ticket.addView(amount,new LinearLayout.LayoutParams(-1,-2));gap(ticket,8);
+    directions=new RadioGroup(MainActivity.this);directions.setOrientation(LinearLayout.HORIZONTAL);
+    up=direction("↑  Вверх",AQUA);down=direction("↓  Вниз",ALERT);
+    ticket.addView(directions,new LinearLayout.LayoutParams(-1,-2));gap(ticket,8);
+    LinearLayout modes=card(root,false);caption(modes,"02  /  РЕЖИМ");
+    real=toggle(modes,"Реал · ручная имитация",false);
+    auto=toggle(modes,"Автодемо · до 3 за серию",false);
+    gap(root,10);
+    trade=button(root,"Подтвердить учебную сделку",this::ask);styleButton(trade,true,false);
+    gap(root,7);
+    stop=button(root,"Стоп-режим",()->{locked=true;cancel();record("Стоп-режим включён");refresh();});styleButton(stop,false,true);
+    gap(root,10);
+    LinearLayout history=card(root,false);caption(history,"03  /  ЖУРНАЛ");
+    gap(history,6);log=label(history,"",14,FG,false);
+    gap(root,10);
+    LinearLayout notes=card(root,false);
+    label(notes,"Учебный проект",16,FG,true);
+    label(notes,"Не храни в коде токены и пароли. Бинарные опционы несут высокий риск потери денег. ИИ не даёт финансовых рекомендаций.",14,MUTED,false);
+    ScrollView scroll=page(root);panel.setContentView(scroll);
     real.setOnCheckedChangeListener((v,checked)->{if(checked)auto.setChecked(false);refresh();});
     auto.setOnCheckedChangeListener((v,checked)->refresh());
-    ScrollView scroll=new ScrollView(MainActivity.this);scroll.addView(root);panel.setContentView(scroll);
     panel.setOnDismissListener(d->cancel());
    }
    refresh();panel.show();
-   if(panel.getWindow()!=null)panel.getWindow().setLayout(-1,-1);
+   if(panel.getWindow()!=null){panel.getWindow().setBackgroundDrawableResource(android.R.color.transparent);panel.getWindow().setLayout(-1,-1);}
   }
-  Spinner choices(LinearLayout root,String label,String[] values){
-   TextView title=new TextView(MainActivity.this);title.setText(label);root.addView(title);
-   Spinner spinner=new Spinner(MainActivity.this);spinner.setContentDescription(label);
+  Spinner choices(LinearLayout root,String text,String[] values){
+   label(root,text,13,MUTED,true);
+   Spinner spinner=new Spinner(MainActivity.this);spinner.setContentDescription(text);
+   spinner.setMinimumHeight(dp(48));spinner.setPadding(dp(10),0,dp(10),0);
    ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_item,values);
    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-   spinner.setAdapter(adapter);root.addView(spinner);return spinner;
+   spinner.setAdapter(adapter);root.addView(spinner,new LinearLayout.LayoutParams(-1,-2));gap(root,6);return spinner;
   }
-  RadioButton direction(String name){
+  RadioButton direction(String name,int color){
    RadioButton view=new RadioButton(MainActivity.this);view.setId(android.view.View.generateViewId());
-   view.setText(name);directions.addView(view);return view;
+   view.setText(name);view.setTextColor(color);view.setButtonTintList(ColorStateList.valueOf(color));
+   view.setMinimumHeight(dp(48));directions.addView(view,new RadioGroup.LayoutParams(0,-2,1f));return view;
   }
   void record(String s){entries.addFirst(s);if(entries.size()>5)entries.removeLast();}
   void refresh(){
@@ -158,8 +279,8 @@ public class MainActivity extends Activity {
    auto.setEnabled(ready&&!real.isChecked()&&used<10);
    trade.setEnabled(ready&&balance>0);stop.setEnabled(!locked);
    stop.setText(locked?"Стоп-режим включён":"Стоп-режим");
-   info.setText("Учебный баланс: "+balance+" ед. · Автодемо: "+used+"/10"+(remaining>0?" · Осталось: "+remaining:""));
-   log.setText("Последние действия\n"+(entries.isEmpty()?"Пока нет действий":android.text.TextUtils.join("\n",entries)));
+   info.setText(balance+" ед. · Автодемо "+used+"/10"+(remaining>0?" · Осталось "+remaining:""));
+   log.setText((entries.isEmpty()?"Пока нет действий":android.text.TextUtils.join("\n",entries)));
   }
   void cancel(){
    if(confirm!=null){confirm.dismiss();confirm=null;}

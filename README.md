@@ -1,4 +1,4 @@
-# OpenUltron Android 0.3.0
+# OpenUltron Android 0.4.0
 Standalone market news and paper-trading prototype. Not a full port of upstream OpenUltron.
 
 - Select GBP/JPY, EUR/USD, or USD/JPY and refresh to fetch dated publications directly from the relevant official central bank feeds. No account, token, quote provider, or broker.
@@ -6,3 +6,5 @@ Standalone market news and paper-trading prototype. Not a full port of upstream 
 - Trading is an isolated simulator. No orders, real money, price forecasts, or financial advice. Automatic series are demo-only and stop when the screen closes.
 - Separate Android package `ru.max.openultron`; no dependency on Jarvis and no microphone or screen-control permissions.
 - Download the debug APK archive from a successful GitHub Actions run. Handset testing is pending.
+
+The market screen has persistent pair selection, a compact/expanded feed switch and an optional local-analysis toggle. Simulator controls are on a separate screen.

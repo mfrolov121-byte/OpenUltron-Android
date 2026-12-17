@@ -26,14 +26,14 @@ final class MarketNews {
   String title="",description="",link="",date="";
   Instant when;
  }
- static Report load(String pair){
+ static Report load(String pair,boolean compact){
   int[] ids=pair.equals("GBP/JPY")?new int[]{0,1}:pair.equals("EUR/USD")?new int[]{2,3}:new int[]{3,1};
   Instant now=Instant.now(),cutoff=now.minus(Duration.ofDays(14));
   StringBuilder display=new StringBuilder(pair+" · публикации центральных банков");
   StringBuilder facts=new StringBuilder();
   int n=0,sources=0;
   for(int id:ids){
-   display.append("\n\n").append(NAMES[id]).append(" · ").append(URLS[id]);
+   display.append("\n\n").append(NAMES[id]).append("\n").append(URLS[id]);
    List<Item> items;
    try{items=fetch(URLS[id]);}catch(Exception e){display.append("\nИсточник недоступен.");continue;}
    if(items.isEmpty()){display.append("\nЛента не вернула заголовки.");continue;}
@@ -46,7 +46,7 @@ final class MarketNews {
     if(!item.link.isEmpty())display.append("\n").append(item.link);
     facts.append(number).append(". ").append(NAMES[id]).append(" | ").append(item.when)
       .append(" | ").append(item.title).append(" | ").append(item.description).append("\n");
-    if(++found==3)break;
+    if(++found==(compact?3:6))break;
    }
    if(found==0)display.append("\nНет публикаций с подтверждённой датой за последние 14 дней.");
    else sources++;
