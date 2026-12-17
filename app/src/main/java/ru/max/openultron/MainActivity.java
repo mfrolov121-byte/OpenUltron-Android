@@ -238,10 +238,7 @@ public class MainActivity extends Activity {
     LinearLayout modes=card(root,false);caption(modes,"02  /  РЕЖИМ");
     real=toggle(modes,"Реал · ручная имитация",false);
     auto=toggle(modes,"Автодемо · до 3 за серию",false);
-    gap(root,10);
-    trade=button(root,"Подтвердить учебную сделку",this::ask);styleButton(trade,true,false);
-    gap(root,7);
-    stop=button(root,"Стоп-режим",()->{locked=true;cancel();record("Стоп-режим включён");refresh();});styleButton(stop,false,true);
+
     gap(root,10);
     LinearLayout history=card(root,false);caption(history,"03  /  ЖУРНАЛ");
     gap(history,6);log=label(history,"",14,FG,false);
@@ -249,7 +246,14 @@ public class MainActivity extends Activity {
     LinearLayout notes=card(root,false);
     label(notes,"Учебный проект",16,FG,true);
     label(notes,"Не храни в коде токены и пароли. Бинарные опционы несут высокий риск потери денег. ИИ не даёт финансовых рекомендаций.",14,MUTED,false);
-    ScrollView scroll=page(root);panel.setContentView(scroll);
+    LinearLayout shell=column();shell.setBackgroundColor(BG);shell.setFitsSystemWindows(true);
+    ScrollView scroll=page(root);scroll.setFitsSystemWindows(false);
+    shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+    LinearLayout controls=column();controls.setPadding(dp(16),dp(6),dp(16),dp(10));
+    trade=button(controls,"Подтвердить учебную сделку",this::ask);styleButton(trade,true,false);
+    gap(controls,6);
+    stop=button(controls,"Стоп-режим",()->{locked=true;cancel();record("Стоп-режим включён");refresh();});styleButton(stop,false,true);
+    shell.addView(controls,new LinearLayout.LayoutParams(-1,-2));panel.setContentView(shell);
     real.setOnCheckedChangeListener((v,checked)->{if(checked)auto.setChecked(false);refresh();});
     auto.setOnCheckedChangeListener((v,checked)->refresh());
     panel.setOnDismissListener(d->cancel());
