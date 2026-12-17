@@ -64,15 +64,18 @@ final class MarketNews {
    try(InputStream in=c.getInputStream();ByteArrayOutputStream data=new ByteArrayOutputStream()){
     byte[] buffer=new byte[8192];int count;
     while((count=in.read(buffer))!=-1){if(data.size()+count>1_048_576)throw new IOException("Feed too large");data.write(buffer,0,count);}
-    return parse(new ByteArrayInputStream(data.toByteArray()));
+    return parse(data.toByteArray());
    }
   }finally{c.disconnect();}
  }
- private static List<Item> parse(InputStream input)throws Exception{
+ private static List<Item> parse(byte[] input)throws Exception{
+  // Reject DTDs before handing an external feed to the parser.
+  String xml=new String(input,java.nio.charset.StandardCharsets.UTF_8);
+  if(xml.contains("<!DOCTYPE"))throw new IOException("DOCTYPE not allowed");
+  if(xml.startsWith("\uFEFF"))xml=xml.substring(1);
   XmlPullParser p=Xml.newPullParser();
   p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);
-  p.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
-  p.setInput(input,null);
+  p.setInput(new StringReader(xml));
   ArrayList<Item> items=new ArrayList<>();
   Item item=null;int entryDepth=0,fieldDepth=0;
   String field="";
