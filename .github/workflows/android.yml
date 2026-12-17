@@ -1,4 +1,4 @@
-name: Android debug APK
+name: Android APKs
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -12,9 +12,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug :app:lintDebug
+      - run: gradle :app:assembleDebug :app:lintDebug :app:assemblePreview :app:lintPreview
+      - name: Verify the side-by-side APK
+        shell: bash
+        run: |
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          tools_dir="$(dirname "$tools_dir")"
+          apk="app/build/outputs/apk/preview/app-preview.apk"
+          "$tools_dir/apksigner" verify --print-certs "$apk"
+          "$tools_dir/aapt" dump badging "$apk" > /tmp/openultron-preview.txt
+          grep -F "package: name='ru.max.openultron.preview'" /tmp/openultron-preview.txt
+          sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: OpenUltron-Android-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenUltron-0.4.0-Preview
+          path: app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error

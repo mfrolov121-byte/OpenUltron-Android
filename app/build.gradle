@@ -1,5 +1,27 @@
 plugins { id 'com.android.application' }
-android { namespace 'ru.max.openultron'; compileSdk 35
- defaultConfig { applicationId 'ru.max.openultron'; minSdk 26; targetSdk 35; versionCode 4; versionName '0.4.0' }
+
+android {
+    namespace 'ru.max.openultron'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ru.max.openultron'
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName '0.4.0'
+        manifestPlaceholders.ultronLabel = 'OpenUltron'
+    }
+    buildTypes {
+        preview {
+            initWith debug
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            matchingFallbacks = ['debug']
+            manifestPlaceholders.ultronLabel = 'OpenUltron Preview'
+        }
+    }
 }
-dependencies { implementation 'com.google.mediapipe:tasks-genai:0.10.27' }
+
+dependencies {
+    implementation 'com.google.mediapipe:tasks-genai:0.10.27'
+}
