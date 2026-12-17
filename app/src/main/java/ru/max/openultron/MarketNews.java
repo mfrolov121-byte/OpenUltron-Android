@@ -109,7 +109,7 @@ final class MarketNews {
     }
    }
   }
-  items.sort(Comparator.comparing((Item item)->item.when,Comparator.nullsLast(Comparator.reverseOrder())));
+  items.sort(Comparator.comparing((Item entry)->entry.when,Comparator.nullsLast(Comparator.reverseOrder())));
   return items;
  }
  private static String clean(String s,int max){
@@ -119,6 +119,7 @@ final class MarketNews {
  private static String url(String s){
   try{
    URI u=new URI(s.trim());String host=u.getHost();
+   if("http".equals(u.getScheme())&&"www.boj.or.jp".equals(host))u=new URI("https"+s.trim().substring(4));
    if("https".equals(u.getScheme())&&u.getUserInfo()==null&&host!=null&&
     (host.equals("www.bankofengland.co.uk")||host.equals("www.boj.or.jp")||
      host.equals("www.ecb.europa.eu")||host.equals("www.federalreserve.gov")))return u.toString();
@@ -127,7 +128,7 @@ final class MarketNews {
  }
  private static Instant timestamp(String s){
   try{return OffsetDateTime.parse(s).toInstant();}catch(Exception ignored){}
-  try{return ZonedDateTime.parse(s,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}catch(Exception ignored){}
+  try{return ZonedDateTime.parse(s.endsWith(" Z")?s.substring(0,s.length()-1)+"GMT":s,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}catch(Exception ignored){}
   try{return LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC);}catch(Exception ignored){}
   return null;
  }
